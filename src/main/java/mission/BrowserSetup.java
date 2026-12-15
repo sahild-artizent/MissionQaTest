@@ -1,60 +1,62 @@
 package mission;
 
-import io.github.bonigarcia.wdm.WebDriverManager;
+import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.firefox.FirefoxDriver;
-import org.testng.Assert;
 
-import java.text.MessageFormat;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 
-public class BrowserSetup extends BasePage {
+public final class BrowserSetup {
 
-    public static String browser = null;
-    private static final String CHROME_WIN = "src\\test\\java\\BrowserDirectory\\chromedriver.exe";
-    private static final String EDGE = "src\\test\\java\\BrowserDirectory\\MicrosoftWebDriver.exe";
-    private static final String FIREFOX_WIN = "src\\test\\java\\BrowserDirectory\\geckodriver.exe";
-    private static final String CHROME_MAC = "src/test/java/BrowserDirectory/chromedriver-Mac";
+    private BrowserSetup() {
+    }
 
-
-    /**
-     * Browser property location /src/test/java/TestData/TestData.properties
-     */
-
-
-    /**
-     * Function for multi browser
-     */
-    public void selectBrowser() {
-        browser = LoadProp.getProperty("Browser");
-
-        if (browser.equalsIgnoreCase("Chrome")) {
-            //System.setProperty("webdriver.chrome.driver", CHROME_WIN);
-            WebDriverManager.chromedriver().setup();
-            driver = new ChromeDriver();
-        } else if (browser.equalsIgnoreCase("edge")) {
-            //System.setProperty("webdriver.edge.driver", EDGE);
-            WebDriverManager.edgedriver().setup();
-            driver = new EdgeDriver();
-        } else if (browser.equalsIgnoreCase("Firefox")) {
-            WebDriverManager.firefoxdriver().setup();
-            //System.setProperty("webdriver.gecko.driver", FIREFOX_WIN);
-            driver = new FirefoxDriver();
-        } else if (browser.equalsIgnoreCase("chromeMac")) {
-            //System.setProperty("webdriver.chrome.driver", CHROME_MAC);
-            WebDriverManager.chromedriver().setup();
-            driver = new ChromeDriver();
-        } else if (browser.equalsIgnoreCase("chromeHeadless")) {
-            //System.setProperty("webdriver.chrome.driver", CHROME_MAC);
-            ChromeOptions chromeOptions = new ChromeOptions();
-            chromeOptions.addArguments("--headless");
-            WebDriverManager.chromedriver().setup();
-            driver = new ChromeDriver(chromeOptions);
-        } else if (browser.equalsIgnoreCase("api")) {
-
-        } else {
-            Assert.fail(MessageFormat.format("Wrong Browser: {0}", browser));
+    public static WebDriver create(String browser) {
+        WebDriver driver;
+        switch (browser.toLowerCase()) {
+            case "chrome":
+            case "chromemac":
+                driver = new ChromeDriver(chromeOptions(false));
+                break;
+            case "chromeheadless":
+                driver = new ChromeDriver(chromeOptions(true));
+                break;
+            case "edge":
+                driver = new EdgeDriver();
+                break;
+            case "firefox":
+                driver = new FirefoxDriver();
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported browser: " + browser);
         }
+        try {
+            driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
+            driver.manage().window().maximize();
+        } catch (RuntimeException e) {
+            driver.quit();
+            throw e;
+        }
+        return driver;
+    }
+
+    private static ChromeOptions chromeOptions(boolean headless) {
+        ChromeOptions options = new ChromeOptions();
+        // stops Chrome's password-breach popup from covering the page
+        Map<String, Object> prefs = new HashMap<>();
+
+        prefs.put("credentials_enable_service", false);
+        prefs.put("profile.password_manager_enabled", false);
+        prefs.put("profile.password_manager_leak_detection", false);
+
+        options.setExperimentalOption("prefs", prefs);
+        if (headless) {
+            options.addArguments("--headless=new", "--window-size=1920,1080");
+        }
+        return options;
     }
 }
